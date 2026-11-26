@@ -7,6 +7,8 @@ COPY nginx.conf /etc/nginx/conf.d/default.conf
 COPY index.html terms.html sitemap.xml robots.txt /usr/share/nginx/html/
 COPY de/ /usr/share/nginx/html/de/
 COPY css/ /usr/share/nginx/html/css/
+COPY js/ /usr/share/nginx/html/js/
+COPY img/ /usr/share/nginx/html/img/
 
 EXPOSE 80
 
