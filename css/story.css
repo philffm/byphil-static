@@ -93,6 +93,13 @@ section.fold.screen{padding:0;overflow-x:hidden}
 .st-box img{position:absolute;inset:0;width:100%;height:100%}
 .cf-cap{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:0 24px;min-height:calc(var(--cap,4.4em) - var(--tell,0) * (var(--cap,4.4em) - 1.5em));margin:0;font-size:15px;line-height:1.45;color:var(--paper-dim)}
 /* during a story the same text stands inside the card; here it stays for screen readers only */
+.fold.has-room .cf-cap{min-height:calc((1 - var(--tell,0)) * var(--cap,4.4em))}
+.cf-cta{display:none}
+.fold.has-room .cf-item.is-sel .cf-cta{position:absolute;right:max(10px,4.5cqw);bottom:max(10px,4.5cqw);z-index:6;display:inline-flex;align-items:center;min-height:42px;padding:0 18px;border-radius:999px;background:var(--paper);color:var(--ink-950);font:600 14px Inter,sans-serif;white-space:nowrap;text-decoration:none;box-shadow:0 6px 18px rgba(0,0,0,.25)}
+.fold.has-room .cf-item.is-sel .cf-cta:hover{color:var(--ink-950);opacity:.88}
+.cf-cta:focus-visible{outline:3px solid var(--cyan);outline-offset:3px}
+.fold.has-room .cf-item.has-cta.is-sel .cf-card{padding-bottom:calc(max(10px,4.5cqw) + 52px)}
+@container (max-width:200px){.fold.has-room .cf-item.is-sel .cf-cta{right:8px;bottom:8px;min-height:34px;padding:0 11px;font-size:12px}.fold.has-room .cf-item.has-cta.is-sel .cf-card{padding-bottom:48px}}
 .cf-cap span{max-height:calc((1 - var(--tell,0)) * 6em);overflow:hidden;opacity:calc(1 - var(--tell,0) * 2)}
 .st-say,.cf-who{display:none}
 .cf-motto{display:block;margin-top:4px;font-size:14px;line-height:1.35;color:var(--paper-dim);text-wrap:balance}

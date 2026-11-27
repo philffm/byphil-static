@@ -167,6 +167,7 @@ class Story {
     }
     // while a story runs its words stand inside the card, and the row below keeps only the link
     const roomy = window.innerHeight >= 540;
+    this.root.classList.toggle('has-room', live && roomy);
     items.forEach((it, i) => it.classList.toggle('is-telling', roomy && live && !!STORY[i] && i === Math.round(pos) && room > 0.5));
     if (this._cap) this._cap.style.setProperty('--tell', (roomy ? clamp(room) : 0).toFixed(3));
     const H = list.clientHeight, W = list.clientWidth;
@@ -194,8 +195,7 @@ class Story {
       it.classList.toggle('is-sel', ad < 0.5);
       const bar = it.querySelector('.st-prog');
       if (bar) bar.style.width = ((STORY[i] && live ? tell(i) : clamp((p - SEG[i].from) / HOLD(i))) * 100).toFixed(1) + '%';
-      const link = it.querySelector('a');
-      if (link) link.tabIndex = ad < 0.5 ? 0 : -1;
+      it.querySelectorAll('a').forEach(link => { link.tabIndex = ad < 0.5 ? 0 : -1; });
       it.setAttribute('aria-hidden', ad < 0.5 ? 'false' : 'true');
     });
     this.kaivo(tk, kb);
@@ -404,7 +404,7 @@ class Story {
     const link = item.querySelector('a'), go = item.querySelector('.cf-go');
     this._cap.textContent = '';
     const text = document.createElement('span'); text.textContent = desc; this._cap.appendChild(text);
-    if (link) { const a = document.createElement('a'); a.href = link.href; a.textContent = go.textContent; this._cap.appendChild(a); }
+    if (link && window.innerHeight < 540) { const a = document.createElement('a'); a.href = link.href; a.textContent = go.textContent; this._cap.appendChild(a); }
     const say = this._says[sel];
     if (say && story) {
       // "3/7 · Key passages: …": the bars carry the number, the lead-in stands out
@@ -435,6 +435,14 @@ class Story {
     this._items = Array.from(this.root.querySelectorAll('.cf-item'));
     GHOST[LANG].forEach(() => { const m = document.createElement('i'); m.className = 'kmark'; this._kWin.appendChild(m); });
     this._items.forEach(() => this._dots.appendChild(document.createElement('i')));
+    // the way to the product, as a button on the card. The card is a link itself, so the button lies next to it.
+    this._items.forEach(it => {
+      const card = it.querySelector('a.cf-card'), go = it.querySelector('.cf-go');
+      if (!card || !go) return;
+      const a = document.createElement('a');
+      a.className = 'cf-cta'; a.href = card.href; a.textContent = go.textContent;
+      it.appendChild(a); it.classList.add('has-cta');
+    });
     // the words inside the story cards: for the eyes only, screen readers get them from the row below
     this._says = this._items.map((it, i) => {
       const name = it.querySelector('.cf-name');
@@ -451,7 +459,7 @@ class Story {
     // Click on a card with a story plays it (the link stands below; with a modifier key the click still opens it).
     // The others: from the side the click brings the card to the middle, in the middle it follows its link.
     this._items.forEach((it, i) => it.addEventListener('click', e => {
-      if (!this.state.live || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      if (!this.state.live || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.target.closest('.cf-cta')) return;
       const swiped = Date.now() - (this._swiped || 0) < 500;
       if (!swiped && !STORY[i] && i === this.sel()) return;
       e.preventDefault();
