@@ -40,9 +40,11 @@ const CURSOR = [[0.028, 'start'], [0.06, 'icon'], [0.12, 'sum'], [0.2, 'sum'], [
 const CLICKS = [[0.063, 'icon'], [0.125, 'sum'], [0.35, 'chip'], [0.405, 'src'], [0.51, 'tab'], [0.545, 'graph'], [0.665, 'ki'], [0.715, 'brief'], [0.845, 'menu'], [0.89, 'kindle']];
 // camera: [time, target, zoom wide, zoom narrow]
 const CAM = [[0, 'all', 1, 1], [0.03, 'all', 1, 1], [0.052, 'icon', 1.1, 1.5], [0.075, 'icon', 1.1, 1.5], [0.105, 'all', 1, 1.12], [0.135, 'stream', 1.07, 1.75], [0.195, 'stream', 1.07, 1.75], [0.228, 'article', 1.28, 1.45], [0.31, 'article', 1.28, 1.45], [0.34, 'chat', 1.07, 1.8], [0.398, 'chat', 1.07, 1.8], [0.428, 'passage', 1.35, 1.7], [0.468, 'passage', 1.35, 1.7], [0.502, 'all', 1, 1], [0.516, 'all', 1, 1], [0.534, 'tools', 1.05, 1.5], [0.548, 'tools', 1.05, 1.5], [0.592, 'cluster', 1.5, 1.8], [0.65, 'cluster', 1.5, 1.8], [0.69, 'topic', 1.12, 1.3], [0.718, 'topic', 1.12, 1.3], [0.745, 'brief', 1.35, 1.65], [0.79, 'brief', 1.35, 1.65], [0.822, 'all', 1, 1], [0.838, 'menu', 1.06, 1.55], [0.89, 'menu', 1.06, 1.55], [0.935, 'all', 1, 1], [1, 'all', 1, 1]];
-const CASE_AT = [20, 23, 26, 29, 32, 35, 38, 41, 44, 47, 50, 53, 56, 59, 62, 65, 68, 71, 74, 77, 80, 83, 86, 87];
-// case: share of the hold -> film frame (click, turn, notebook, pen, band)
-const CASE_MAP = [[0.22, 20], [0.3, 34], [0.44, 56], [0.62, 69], [0.76, 79], [0.9, 87], [1, 87]];
+// the case: rendered pictures. First the reader clicks in (i-00 … i-20), then the film turns it round and fills it
+const CLICK_AT = Array.from({ length: 21 }, (_, i) => i), CLICK = [0.02, 0.26];
+const CASE_AT = [3, 5, 7, 9, 11, 13, 15, 17, 19, 21, 23, 25, 28, 31, 34, 36, 38, 40, 42, 44, 46, 48, 50, 52, 54, 56, 58, 60, 62, 64, 66, 69];
+// share of the hold -> film frame (new page, turn, notebook, pen, band)
+const CASE_MAP = [[0.26, 3], [0.29, 11], [0.32, 19], [0.37, 28], [0.44, 36], [0.62, 49], [0.76, 58], [0.9, 69], [1, 69]];
 class Story {
   constructor(root) { this.root = root; this.state = {}; }
   setState(patch) { this.state = { ...this.state, ...patch }; this.render(); this.apply(); }
@@ -171,8 +173,8 @@ class Story {
     items.forEach((it, i) => it.classList.toggle('is-telling', roomy && live && !!STORY[i] && i === Math.round(pos) && room > 0.5));
     if (this._cap) this._cap.style.setProperty('--tell', (roomy ? clamp(room) : 0).toFixed(3));
     const H = list.clientHeight, W = list.clientWidth;
-    const baseH = Math.min(H - 8, 340), baseW = Math.min(baseH * 0.8, W * 0.62);
-    const bigH = Math.min(H - 8, 640), bigW = Math.min(bigH * (W > 860 ? 1.2 : 0.95), W * 0.86);
+    const desk = W > 860, baseH = Math.min(H - 8, desk ? 440 : 340), baseW = Math.min(baseH * (desk && H < 460 ? 1.12 : 0.8), W * 0.62, desk ? 420 : Infinity);
+    const bigH = Math.min(H - 8, desk ? 720 : 640), bigW = Math.min(bigH * (desk ? 1.2 : 0.95), W * 0.86);
     const deskW = W > 860 ? Math.min(bigH * 1.55, W * 0.86) : bigW;
     const selW = mix(baseW, pos <= 0 ? deskW : pos < 1 ? mix(deskW, bigW, pos) : bigW, room);
     items.forEach((it, i) => {
@@ -195,7 +197,7 @@ class Story {
       it.classList.toggle('is-sel', ad < 0.5);
       const bar = it.querySelector('.st-prog');
       if (bar) bar.style.width = ((STORY[i] && live ? tell(i) : clamp((p - SEG[i].from) / HOLD(i))) * 100).toFixed(1) + '%';
-      it.querySelectorAll('a').forEach(link => { link.tabIndex = ad < 0.5 ? 0 : -1; });
+      it.querySelectorAll('a, button').forEach(el => { el.tabIndex = ad < 0.5 ? 0 : -1; });
       it.setAttribute('aria-hidden', ad < 0.5 ? 'false' : 'true');
     });
     this.kaivo(tk, kb);
@@ -219,19 +221,9 @@ class Story {
       const n = Math.round(clamp((tb - 0.74) / 0.21) * text.length);
       if (this._ink.textContent !== text.slice(0, n)) this._ink.textContent = text.slice(0, n);
     }
-    // case: reader and case drift together and click, then the rendered frames
-    const come = ease((tc - 0.04) / 0.18), seated = tc >= 0.22;
-    if (this._seat && this._reader && this._hull) {
-      this._seat.style.opacity = seated ? '1' : '0';
-      this._reader.style.opacity = this._hull.style.opacity = seated ? '0' : '1';
-      this._reader.style.transform = 'translate(' + (come * 27.5).toFixed(2) + '%,' + (come * 14).toFixed(2) + '%) scale(' + mix(1, 1.22, come).toFixed(3) + ')';
-      this._reader.style.transformOrigin = '19% 36%';
-      this._hull.style.transform = 'translate(' + (-come * 28.6).toFixed(2) + '%,' + (-come * 9).toFixed(2) + '%) scale(' + mix(1, 1.1, come).toFixed(3) + ')';
-      this._hull.style.transformOrigin = '75% 59%';
-      if (live && seated && this._wasSeated === false && this._box && this._box.animate) this._box.animate([{ scale: '1' }, { scale: '1.045', offset: 0.35 }, { scale: '0.99', offset: 0.7 }, { scale: '1' }], { duration: 420, easing: 'ease-out' });
-      this._wasSeated = seated;
-      this.film(tc, seated);
-    }
+    // the case's pictures are fetched when its card comes near
+    if (live && pos > 0.8 && pos < 3.2) this.frames();
+    if (!live || (pos > 0.8 && pos < 3.2)) this.film(tc);
     const sel = Math.round(pos);
     if (this._prev && this._next) { this._prev.disabled = sel === 0; this._next.disabled = sel === N - 1; }
     // the caption changes at thresholds only
@@ -341,30 +333,36 @@ class Story {
     this._kRing.style.opacity = click ? (1 - (t - click[0]) / 0.022).toFixed(3) : '0';
     if (click) this._kRing.style.transform = 'translate(' + POINT[click[1]][0].toFixed(1) + 'px,' + POINT[click[1]][1].toFixed(1) + 'px) scale(' + ((0.35 + (t - click[0]) / 0.022 * 1.1) / zoom).toFixed(3) + ')';
   }
-  // load the case frames; draw as soon as the right one is there
+  // load the case pictures; draw as soon as the right one is there
   frames() {
-    return this._film || (this._film = CASE_AT.map(at => { const im = new Image(); im.onload = () => this.apply(); im.src = ASSETS + 'case/' + LANG + '-' + at + '.webp'; return im; }));
+    const load = (kind, n) => { const im = new Image(); im.onload = () => this.apply(); im.src = ASSETS + 'click/' + kind + '-' + String(n).padStart(2, '0') + '.webp'; return im; };
+    return this._film || (this._film = { click: CLICK_AT.map(n => load('i', n)), turn: CASE_AT.map(n => load('f', n)) });
   }
-  film(tc, seated) {
+  film(tc) {
     const cv = this._cvs;
     if (!cv || !cv.getContext) return;
-    const list = this.frames();
-    let i = 1;
-    while (i < CASE_MAP.length - 1 && tc > CASE_MAP[i][0]) i++;
-    const [p0, f0] = CASE_MAP[i - 1], [p1, f1] = CASE_MAP[i];
-    const want = mix(f0, f1, clamp((tc - p0) / (p1 - p0 || 1)));
-    let n = 0;
-    CASE_AT.forEach((f, k) => { if (Math.abs(f - want) < Math.abs(CASE_AT[n] - want)) n = k; });
-    const im = list[n], ready = seated && im.complete && im.naturalWidth;
-    if (ready) {
+    let im, name;
+    if (tc < CLICK[1]) {
+      const n = Math.round(clamp((tc - CLICK[0]) / (CLICK[1] - CLICK[0])) * (CLICK_AT.length - 1));
+      im = this.frames().click[n]; name = 'i-' + n;
+    } else {
+      let i = 1;
+      while (i < CASE_MAP.length - 1 && tc > CASE_MAP[i][0]) i++;
+      const [p0, f0] = CASE_MAP[i - 1], [p1, f1] = CASE_MAP[i], want = mix(f0, f1, clamp((tc - p0) / (p1 - p0 || 1)));
+      let n = 0;
+      CASE_AT.forEach((f, k) => { if (Math.abs(f - want) < Math.abs(CASE_AT[n] - want)) n = k; });
+      im = this.frames().turn[n]; name = 'f-' + CASE_AT[n];
+    }
+    if (im.complete && im.naturalWidth) {
       const g = cv.getContext('2d');
       g.clearRect(0, 0, cv.width, cv.height);
       g.drawImage(im, 0, 0, cv.width, cv.height);
-      cv.dataset.frame = String(CASE_AT[n]);
+      cv.dataset.frame = name;
     }
-    // until the frame has loaded, the clicked-in reader stays
-    cv.style.display = ready || (seated && cv.dataset.frame) ? 'block' : 'none';
-    if (cv.style.display === 'block') this._seat.style.opacity = '0';
+    // until the first picture has arrived, the opening still stays
+    const drawn = !!cv.dataset.frame;
+    cv.style.display = drawn ? 'block' : 'none';
+    if (this._first) this._first.style.opacity = drawn ? '0' : '1';
   }
   // click on a card: its story plays; a second click pauses
   play(i) {
@@ -401,10 +399,8 @@ class Story {
   render() {
     const st = this.state, sel = st.sel || 0, part = st.part || 0, item = this._items[sel], app = item.dataset.app;
     const story = STORY_TEXT[app], desc = story ? t(story + Math.min(part, PARTS[app] - 1)) : item.querySelector('.cf-desc').textContent;
-    const link = item.querySelector('a'), go = item.querySelector('.cf-go');
     this._cap.textContent = '';
     const text = document.createElement('span'); text.textContent = desc; this._cap.appendChild(text);
-    if (link && window.innerHeight < 540) { const a = document.createElement('a'); a.href = link.href; a.textContent = go.textContent; this._cap.appendChild(a); }
     const say = this._says[sel];
     if (say && story) {
       // "3/7 · Key passages: …": the bars carry the number, the lead-in stands out
@@ -419,7 +415,7 @@ class Story {
     Array.from(this._dots.children).forEach((d, i) => d.classList.toggle('on', i === sel));
     this._items.forEach((it, i) => {
       const chip = it.querySelector('.st-play');
-      if (chip) { chip.firstElementChild.textContent = st.playing === i ? '❚❚' : '▶'; chip.lastElementChild.textContent = st.playing === i ? t('js.story.pause') : t('js.story.play'); }
+      if (chip) { const name = st.playing === i ? t('js.story.pause') : t('js.story.play'); chip.firstElementChild.textContent = st.playing === i ? '❚❚' : '▶'; chip.lastElementChild.textContent = name; chip.setAttribute('aria-label', name); }
     });
   }
   // the pictures of the Kaivo scene follow the language of the page and the colour theme
@@ -430,19 +426,11 @@ class Story {
   init() {
     const q = s => this.root.querySelector(s);
     Object.assign(this, { _screen: this.root.closest('.screen'), _track: q('.story-track'), _fold: q('.story-stage'), _head: q('.fold-head'), _list: q('.cf-list'), _prev: q('.cf-prev'), _next: q('.cf-next'), _cap: q('.cf-cap'), _dots: q('.cf-dots'),
-      _bk: q('.st-book'), _leaf: q('.st-lid'), _front: q('.st-front'), _back: q('.st-back'), _turn: q('.st-turn'), _front2: q('.st-front2'), _back2: q('.st-back2'), _ink: q('.st-ink'), _box: q('.st-box'), _hull: q('[data-case=hull]'), _reader: q('[data-case=reader]'), _seat: q('[data-case=seat]'), _cvs: q('.st-box canvas'),
+      _bk: q('.st-book'), _leaf: q('.st-lid'), _front: q('.st-front'), _back: q('.st-back'), _turn: q('.st-turn'), _front2: q('.st-front2'), _back2: q('.st-back2'), _ink: q('.st-ink'), _first: q('.st-box img'), _cvs: q('.st-box canvas'),
       _kArt: q('.kart'), _kScene: q('.kv'), _kWin: q('.kwin'), _kBtn: q('.kbtn'), _kRead: q('.kread'), _kPanel: q('.kpanel'), _kFly: q('.kfly'), _kRing: q('.kring'), _kCur: q('.kcur'), _kGraph: q('.kgraph') });
     this._items = Array.from(this.root.querySelectorAll('.cf-item'));
     GHOST[LANG].forEach(() => { const m = document.createElement('i'); m.className = 'kmark'; this._kWin.appendChild(m); });
     this._items.forEach(() => this._dots.appendChild(document.createElement('i')));
-    // the way to the product, as a button on the card. The card is a link itself, so the button lies next to it.
-    this._items.forEach(it => {
-      const card = it.querySelector('a.cf-card'), go = it.querySelector('.cf-go');
-      if (!card || !go) return;
-      const a = document.createElement('a');
-      a.className = 'cf-cta'; a.href = card.href; a.textContent = go.textContent;
-      it.appendChild(a); it.classList.add('has-cta');
-    });
     // the words inside the story cards: for the eyes only, screen readers get them from the row below
     this._says = this._items.map((it, i) => {
       const name = it.querySelector('.cf-name');
@@ -456,15 +444,15 @@ class Story {
     this.root.classList.add('is-ready');
     this.pictures();
     new MutationObserver(() => this.pictures()).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
-    // Click on a card with a story plays it (the link stands below; with a modifier key the click still opens it).
-    // The others: from the side the click brings the card to the middle, in the middle it follows its link.
+    // The card in the middle is a link to its product, all of it. Its story plays from the ▶ button; a card at the
+    // side comes to the middle first (and tells its story there).
     this._items.forEach((it, i) => it.addEventListener('click', e => {
-      if (!this.state.live || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.target.closest('.cf-cta')) return;
-      const swiped = Date.now() - (this._swiped || 0) < 500;
-      if (!swiped && !STORY[i] && i === this.sel()) return;
+      if (!this.state.live || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      const swiped = Date.now() - (this._swiped || 0) < 500, chip = e.target.closest('.st-play');
+      if (!swiped && !chip && i === this.sel()) return;
       e.preventDefault();
       if (swiped) return;
-      if (STORY[i]) this.play(i); else this.go(i);
+      if (chip) this.play(i); else this.go(i);
     }));
     this._prev.addEventListener('click', () => this.go(this.sel() - 1));
     this._next.addEventListener('click', () => this.go(this.sel() + 1));
