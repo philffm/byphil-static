@@ -6,19 +6,19 @@ const LANG = document.documentElement.lang === 'de' ? 'de' : 'en';
 const ASSETS = (document.currentScript.src || '').replace(/js\/story\.js.*$/, '') + 'img/story/';
 const t = key => (window.I18N && window.I18N[key]) || key;
 const STORY_TEXT = { summary: 'js.story.kaivo.', book: 'js.story.book.', case: 'js.story.case.' };
-const PARTS = { summary: 8, book: 3, case: 5 };
+const PARTS = { summary: 8, book: 4, case: 5 };
 const N = 6;
 // cards with their own story: Kaivo, book, case
 const STORY = { 0: true, 1: true, 2: true };
 // where each step of a story begins, as shares of its hold; before the first one the card introduces itself
-const STEPS = { 0: [0.03, 0.11, 0.215, 0.33, 0.495, 0.655, 0.81], 1: [0.3, 0.72], 2: [0.22, 0.44, 0.62, 0.76] };
+const STEPS = { 0: [0.03, 0.11, 0.215, 0.33, 0.495, 0.655, 0.81], 1: [0.16, 0.54, 0.72], 2: [0.22, 0.44, 0.62, 0.76] };
 const clamp = x => Math.min(1, Math.max(0, x));
 const ease = x => { const c = clamp(x); return c * c * (3 - 2 * c); };
 const mix = (a, b, t) => a + (b - a) * t;
 // scroll distance: one hold per card (long for stories, short for the others), then the ride to the next one
-const HOLD = i => i === 0 ? 4800 : i === 2 ? 1900 : STORY[i] ? 1100 : 150;
+const HOLD = i => i === 0 ? 4800 : i === 1 ? 2200 : i === 2 ? 1900 : 150;
 // playing by click: how long a story takes at its normal pace (milliseconds)
-const PLAY = { 0: 26000, 1: 9000, 2: 9500 };
+const PLAY = { 0: 26000, 1: 15000, 2: 9500 };
 // arrow, swipe, click: how long the new card takes to ride to the middle; then its story plays from the start
 const RIDE = 520;
 const TRAVEL = 280;
@@ -200,16 +200,23 @@ class Story {
     });
     this.kaivo(tk, kb);
     // book: the cover opens, the spread centres, then a sentence writes itself
-    const open = ease((tb - 0.22) / 0.4);
+    const open = ease((tb - 0.1) / 0.12), turn = ease((tb - 0.5) / 0.12);
     if (this._leaf && this._front && this._back && this._bk) {
       this._leaf.style.transform = 'perspective(900px) rotateY(' + (-180 * open).toFixed(2) + 'deg)';
       this._front.style.display = open < 0.5 ? 'flex' : 'none';
       this._back.style.display = open >= 0.5 ? 'block' : 'none';
       this._bk.style.transform = 'translate(-50%,-50%) translateX(' + (open * 50).toFixed(2) + '%)';
     }
+    // the second leaf: a graph on the front, the next one on the back; it comes to the top only while it turns
+    if (this._turn && this._front2 && this._back2) {
+      this._turn.style.transform = 'perspective(900px) rotateY(' + (-180 * turn).toFixed(2) + 'deg)';
+      this._turn.style.zIndex = turn > 0 ? '3' : '1';
+      this._front2.style.display = turn < 0.5 ? 'block' : 'none';
+      this._back2.style.display = turn >= 0.5 ? 'block' : 'none';
+    }
     if (this._ink) {
       const text = t('js.story.ink');
-      const n = Math.round(clamp((tb - 0.68) / 0.26) * text.length);
+      const n = Math.round(clamp((tb - 0.74) / 0.21) * text.length);
       if (this._ink.textContent !== text.slice(0, n)) this._ink.textContent = text.slice(0, n);
     }
     // case: reader and case drift together and click, then the rendered frames
@@ -423,7 +430,7 @@ class Story {
   init() {
     const q = s => this.root.querySelector(s);
     Object.assign(this, { _screen: this.root.closest('.screen'), _track: q('.story-track'), _fold: q('.story-stage'), _head: q('.fold-head'), _list: q('.cf-list'), _prev: q('.cf-prev'), _next: q('.cf-next'), _cap: q('.cf-cap'), _dots: q('.cf-dots'),
-      _bk: q('.st-book'), _leaf: q('.st-leaf'), _front: q('.st-front'), _back: q('.st-back'), _ink: q('.st-ink'), _box: q('.st-box'), _hull: q('[data-case=hull]'), _reader: q('[data-case=reader]'), _seat: q('[data-case=seat]'), _cvs: q('.st-box canvas'),
+      _bk: q('.st-book'), _leaf: q('.st-lid'), _front: q('.st-front'), _back: q('.st-back'), _turn: q('.st-turn'), _front2: q('.st-front2'), _back2: q('.st-back2'), _ink: q('.st-ink'), _box: q('.st-box'), _hull: q('[data-case=hull]'), _reader: q('[data-case=reader]'), _seat: q('[data-case=seat]'), _cvs: q('.st-box canvas'),
       _kArt: q('.kart'), _kScene: q('.kv'), _kWin: q('.kwin'), _kBtn: q('.kbtn'), _kRead: q('.kread'), _kPanel: q('.kpanel'), _kFly: q('.kfly'), _kRing: q('.kring'), _kCur: q('.kcur'), _kGraph: q('.kgraph') });
     this._items = Array.from(this.root.querySelectorAll('.cf-item'));
     GHOST[LANG].forEach(() => { const m = document.createElement('i'); m.className = 'kmark'; this._kWin.appendChild(m); });

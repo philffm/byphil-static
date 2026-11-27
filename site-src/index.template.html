@@ -596,7 +596,7 @@
   .wordmark{font-size:26px;}
   @media (max-width: 820px){ .mast-inner{height:56px;} }
   </style>
-<link rel="stylesheet" href="{{base}}css/story.css?v=2">
+<link rel="stylesheet" href="{{base}}css/story.css?v=3">
 </head>
 <body>
 
@@ -649,8 +649,9 @@
           <li class="cf-item" data-app="book"><a class="cf-card" href="{{a:app.book.url}}">
             <span class="cf-tag">{{t:app.book.cat}}</span>
             <span class="st-art" aria-hidden="true"><span class="st-book">
-              <span class="st-pg"><strong>{{t:story.book.pageTitle}}</strong><span>{{t:story.book.question}}</span><i class="st-ink"></i></span>
-              <span class="st-leaf"><span class="st-face st-front"><b>The Long<br>Briefing</b><u></u><em>{{t:story.book.coverSub}}</em><svg viewBox="0 0 300 120"><path d="M104 66L292 4V90Z" fill="rgba(65,196,171,0.18)" stroke="#ecebe4" stroke-width="2" stroke-linejoin="round"/><path d="M132 69.6L148 51.5M164 73.7L180 40.9M196 77.7L212 30.4M228 81.8L244 19.8M260 85.9L276 9.3" stroke="#ecebe4" stroke-width="1"/><path d="M6 111L22 103L34 106L50 92L62 96L76 82L90 79L104 66" fill="none" stroke="#ecebe4" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/><circle cx="34" cy="106" r="4" fill="#ecebe4"/><circle cx="62" cy="96" r="4" fill="#ecebe4"/><path d="M76 74L81.5 84.5H70.5Z" fill="#ecebe4"/><circle cx="104" cy="66" r="5.5" fill="#41c4ab"/></svg><small>2026 – 2076</small></span><span class="st-face st-back">{{t:story.book.inside}}</span></span>
+              <span class="st-pg"><em class="st-kicker">{{t:story.book.inside}}</em><strong>{{t:story.book.pageTitle}}</strong><span>{{t:story.book.question}}</span><i class="st-ink"></i></span>
+              <span class="st-leaf st-turn"><span class="st-face st-front2"><img src="{{base}}img/story/book/{{lang}}-graph1.webp" alt=""></span><span class="st-face st-back2"><img src="{{base}}img/story/book/{{lang}}-graph2.webp" alt=""></span></span>
+              <span class="st-leaf st-lid"><span class="st-face st-front"><b>The Long<br>Briefing</b><u></u><em>{{t:story.book.coverSub}}</em><svg viewBox="0 0 300 120"><path d="M104 66L292 4V90Z" fill="rgba(65,196,171,0.18)" stroke="#ecebe4" stroke-width="2" stroke-linejoin="round"/><path d="M132 69.6L148 51.5M164 73.7L180 40.9M196 77.7L212 30.4M228 81.8L244 19.8M260 85.9L276 9.3" stroke="#ecebe4" stroke-width="1"/><path d="M6 111L22 103L34 106L50 92L62 96L76 82L90 79L104 66" fill="none" stroke="#ecebe4" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/><circle cx="34" cy="106" r="4" fill="#ecebe4"/><circle cx="62" cy="96" r="4" fill="#ecebe4"/><path d="M76 74L81.5 84.5H70.5Z" fill="#ecebe4"/><circle cx="104" cy="66" r="5.5" fill="#41c4ab"/></svg><small>2026 – 2076</small></span><span class="st-face st-back"><img src="{{base}}img/story/book/{{lang}}-text.webp" alt=""></span></span>
             </span></span>
             <span><span class="cf-name">The Long Briefing</span><span class="cf-desc">{{t:app.book.desc}}</span></span>
             <span class="cf-go">{{t:app.book.open}} ↗</span><span class="st-play" aria-hidden="true"><b>▶</b><em></em></span><i class="st-prog" aria-hidden="true"></i></a></li>
@@ -1410,7 +1411,7 @@
     loadAccountFromToken();
   }
 </script>
-<script src="{{base}}js/story.js?v=2"></script>
+<script src="{{base}}js/story.js?v=3"></script>
 
 </body>
 </html>
