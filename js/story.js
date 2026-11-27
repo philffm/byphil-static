@@ -10,13 +10,17 @@ const PARTS = { summary: 8, book: 3, case: 5 };
 const N = 6;
 // cards with their own story: Kaivo, book, case
 const STORY = { 0: true, 1: true, 2: true };
+// where each step of a story begins, as shares of its hold; before the first one the card introduces itself
+const STEPS = { 0: [0.03, 0.11, 0.215, 0.33, 0.495, 0.655, 0.81], 1: [0.3, 0.72], 2: [0.22, 0.44, 0.62, 0.76] };
 const clamp = x => Math.min(1, Math.max(0, x));
 const ease = x => { const c = clamp(x); return c * c * (3 - 2 * c); };
 const mix = (a, b, t) => a + (b - a) * t;
 // scroll distance: one hold per card (long for stories, short for the others), then the ride to the next one
 const HOLD = i => i === 0 ? 4800 : i === 2 ? 1900 : STORY[i] ? 1100 : 150;
 // playing by click: how long a story takes at its normal pace (milliseconds)
-const PLAY = { 0: 26000, 1: 7500, 2: 9500 };
+const PLAY = { 0: 26000, 1: 9000, 2: 9500 };
+// arrow, swipe, click: how long the new card takes to ride to the middle; then its story plays from the start
+const RIDE = 520;
 const TRAVEL = 280;
 const SEG = (() => { let at = 0; return Array.from({ length: N }, (_, i) => { const s = { from: at, to: at + HOLD(i) }; at = s.to + TRAVEL; return s; }); })();
 const RUN = SEG[N - 1].to;
@@ -56,7 +60,8 @@ class Story {
     };
     // the visitor's own input ends playing; a tap on the playing card pauses through its click
     this._take = e => {
-      if (this._playing === null || this._playing === undefined) return;
+      if (!this._ride && (this._playing === null || this._playing === undefined)) return;
+      if (e.type === 'keydown' ? e.key === 'ArrowLeft' || e.key === 'ArrowRight' : e.type === 'pointerdown' && e.target.closest && e.target.closest('.cf-btn')) return;
       if (e.type === 'keydown' && (e.key === 'Enter' || e.key === ' ' || e.key === 'Tab' || e.key === 'Shift')) return;
       const card = (this._items || [])[this._playing];
       if (e.type !== 'wheel' && e.type !== 'keydown' && card && card.contains(e.target)) return;
@@ -108,13 +113,32 @@ class Story {
     return N - 1;
   }
   sel() { return Math.round(this.at(this._to === undefined ? this.progress() : this._to)); }
-  go(i) {
+  // going somewhere without scrolling: nothing is spooled through. The new card starts at its beginning, the others stay as they are while it rides in.
+  go(i, play = !!STORY[i]) {
     const scr = this._screen;
-    if (!scr || i < 0 || i >= N) return;
-    this.halt();
-    // book and case are entered where their story is almost told; the first card starts at the top
-    const p = i === 0 ? 0 : mix(SEG[i].from, SEG[i].to, STORY[i] ? 0.86 : 0.5);
-    scr.scrollTo({ top: p, behavior: 'smooth' });
+    if (!scr || !this.state.live || i < 0 || i >= N) return;
+    const before = this._ride, from = before ? before.pos : this.at(this._cur || 0), held = before ? before.held : this._told, room = this._room || 0, begun = this._begun || 0;
+    cancelAnimationFrame(this._playRaf);
+    const goal = STORY[i] ? SEG[i].from : mix(SEG[i].from, SEG[i].to, 0.5);
+    const ride = this._ride = { i, from, pos: from, u: 0, held, room, begun };
+    scr.scrollTo({ top: goal, behavior: 'instant' });
+    this._cur = this._to = this.progress();
+    const top = scr.scrollTop;
+    this._playing = play ? i : null;
+    this.setState({ playing: this._playing, sel: Math.round(from) });
+    let t0 = null;
+    const step = ts => {
+      if (this._ride !== ride) return;
+      // if the visitor scrolled, the page is theirs again
+      if (Math.abs(scr.scrollTop - top) > 6) { this.halt(); return; }
+      if (t0 === null) t0 = ts;
+      const share = clamp((ts - t0) / RIDE);
+      ride.u = ease(share); ride.pos = mix(from, i, ride.u);
+      if (share < 1) { this.apply(); this._playRaf = requestAnimationFrame(step); return; }
+      this._ride = null; this.apply();
+      if (play) this.run(i);
+    };
+    this._playRaf = requestAnimationFrame(step);
   }
   apply() {
     const st = this.state, live = !!st.live, items = this._items, list = this._list;
@@ -126,14 +150,25 @@ class Story {
       this._fold.style.height = live ? st.stage + 'px' : 'auto';
     }
     if (this._track) this._track.style.height = live ? (st.stage + RUN) + 'px' : 'auto';
-    const p = live ? (this._cur || 0) : 0, pos = live ? this.at(p) : 0;
+    const p = live ? (this._cur || 0) : 0, ride = live ? this._ride : null, pos = ride ? ride.pos : live ? this.at(p) : 0;
     // during the three stories the headline makes room and the card fills the screen
-    const begun = ease(p / 160), room = !live ? 0 : pos <= 2 ? begun : ease(3 - pos), head = this._head;
+    const roomAt = (at, b) => !live ? 0 : at <= 2 ? b : ease(3 - at), now = ease(p / 160);
+    const begun = ride ? mix(ride.begun, now, ride.u) : now, room = ride ? mix(ride.room, roomAt(ride.i, now), ride.u) : roomAt(pos, now), head = this._head;
+    this._room = room; this._begun = begun;
+    // how far each story has got
+    const kept = k => ride && ride.i !== k && ride.held;
+    const tell = i => !live ? 0 : kept(i) ? ride.held.t[i] : clamp((p - SEG[i].from) / HOLD(i));
+    const tk = tell(0), tb = tell(1), tc = live ? tell(2) : 1, kb = !live ? 0 : kept(0) ? ride.held.kb : clamp(p / 170);
+    this._told = { t: [tk, tb, tc], kb };
     if (head) {
       head.style.maxHeight = room > 0 ? (head.scrollHeight * (1 - room)).toFixed(1) + 'px' : 'none';
       head.style.opacity = Math.max(0, 1 - room * 1.5).toFixed(3);
       head.style.visibility = room > 0.9 ? 'hidden' : 'visible';
     }
+    // while a story runs its words stand inside the card, and the row below keeps only the link
+    const roomy = window.innerHeight >= 540;
+    items.forEach((it, i) => it.classList.toggle('is-telling', roomy && live && !!STORY[i] && i === Math.round(pos) && room > 0.5));
+    if (this._cap) this._cap.style.setProperty('--tell', (roomy ? clamp(room) : 0).toFixed(3));
     const H = list.clientHeight, W = list.clientWidth;
     const baseH = Math.min(H - 8, 340), baseW = Math.min(baseH * 0.8, W * 0.62);
     const bigH = Math.min(H - 8, 640), bigW = Math.min(bigH * (W > 860 ? 1.2 : 0.95), W * 0.86);
@@ -158,18 +193,14 @@ class Story {
       it.style.cursor = ad > 0.5 ? 'pointer' : 'auto';
       it.classList.toggle('is-sel', ad < 0.5);
       const bar = it.querySelector('.st-prog');
-      if (bar) bar.style.width = (clamp((p - SEG[i].from) / HOLD(i)) * 100).toFixed(1) + '%';
+      if (bar) bar.style.width = ((STORY[i] && live ? tell(i) : clamp((p - SEG[i].from) / HOLD(i))) * 100).toFixed(1) + '%';
       const link = it.querySelector('a');
       if (link) link.tabIndex = ad < 0.5 ? 0 : -1;
       it.setAttribute('aria-hidden', ad < 0.5 ? 'false' : 'true');
     });
-    // how far each story has got
-    const tell = i => !live ? 0 : clamp((p - SEG[i].from) / HOLD(i));
-    const tb = tell(1), tc = live ? tell(2) : 1;
-    const tk = tell(0);
-    this.kaivo(tk, live ? clamp(p / 170) : 0);
+    this.kaivo(tk, kb);
     // book: the cover opens, the spread centres, then a sentence writes itself
-    const open = ease((tb - 0.06) / 0.46);
+    const open = ease((tb - 0.22) / 0.4);
     if (this._leaf && this._front && this._back && this._bk) {
       this._leaf.style.transform = 'perspective(900px) rotateY(' + (-180 * open).toFixed(2) + 'deg)';
       this._front.style.display = open < 0.5 ? 'flex' : 'none';
@@ -178,7 +209,7 @@ class Story {
     }
     if (this._ink) {
       const text = t('js.story.ink');
-      const n = Math.round(clamp((tb - 0.58) / 0.34) * text.length);
+      const n = Math.round(clamp((tb - 0.68) / 0.26) * text.length);
       if (this._ink.textContent !== text.slice(0, n)) this._ink.textContent = text.slice(0, n);
     }
     // case: reader and case drift together and click, then the rendered frames
@@ -197,7 +228,10 @@ class Story {
     const sel = Math.round(pos);
     if (this._prev && this._next) { this._prev.disabled = sel === 0; this._next.disabled = sel === N - 1; }
     // the caption changes at thresholds only
-    const part = sel === 0 ? [0.03, 0.11, 0.215, 0.33, 0.495, 0.655, 0.81].filter(at => tk >= at).length : sel === 1 ? (tb < 0.3 ? 0 : tb < 0.72 ? 1 : 2) : sel === 2 ? [0.22, 0.44, 0.62, 0.76].filter(at => tc >= at).length : 0;
+    const told = [tk, tb, tc][sel], part = STEPS[sel] ? STEPS[sel].filter(at => told >= at).length : 0;
+    // the bar of the running step fills with the story
+    const say = this._says[sel];
+    if (say) Array.from(say.steps.children).forEach((seg, k) => { const from = STEPS[sel][k], to = STEPS[sel][k + 1] || 1; seg.firstChild.style.width = (clamp((told - from) / (to - from)) * 100).toFixed(1) + '%'; });
     if (live && (sel !== st.sel || part !== st.part)) this.setState({ sel, part });
   }
   // Kaivo: window, floating extension, pointer and camera from progress t; begun 0 shows the poster
@@ -325,35 +359,37 @@ class Story {
     cv.style.display = ready || (seated && cv.dataset.frame) ? 'block' : 'none';
     if (cv.style.display === 'block') this._seat.style.opacity = '0';
   }
-  // click on a card: the story plays by scrolling the screen at an even pace
+  // click on a card: its story plays; a second click pauses
   play(i) {
     const scr = this._screen, seg = SEG[i];
     if (!scr) return;
     if (this._playing === i) { this.halt(); return; }
-    this.halt();
-    const now = scr.scrollTop, inside = now >= seg.from - 2 && now < seg.to - 6;
-    const start = inside ? Math.max(now, seg.from) : seg.from, travel = inside ? 0 : 650;
-    const length = PLAY[i] * (seg.to - start) / (seg.to - seg.from);
-    let t0 = null, expect = now;
+    const now = scr.scrollTop;
+    // in the middle of the story it goes on from there, otherwise (another card, or told to the end) from the start
+    if (!this._ride && this.sel() === i && now >= seg.from - 2 && now < seg.to - 6) { this.halt(); this.run(i); } else this.go(i, true);
+  }
+  // the story runs at an even pace to its end
+  run(i) {
+    const scr = this._screen, seg = SEG[i], start = Math.max(scr.scrollTop, seg.from), length = PLAY[i] * (seg.to - start) / (seg.to - seg.from);
+    let t0 = null, expect = scr.scrollTop;
     this._playing = i; this.setState({ playing: i });
     const step = ts => {
       if (this._playing !== i) return;
       // if the visitor scrolled, the page is theirs again
       if (Math.abs(scr.scrollTop - expect) > 6) { this.halt(); return; }
       if (t0 === null) t0 = ts;
-      const e = ts - t0;
-      const top = e < travel ? mix(now, start, ease(e / travel)) : mix(start, seg.to, clamp((e - travel) / length));
-      scr.scrollTo({ top, behavior: 'instant' });
+      const share = clamp((ts - t0) / length);
+      scr.scrollTo({ top: mix(start, seg.to, share), behavior: 'instant' });
       expect = scr.scrollTop;
-      if (e >= travel + length) { this.halt(); return; }
+      if (share >= 1) { this.halt(); return; }
       this._playRaf = requestAnimationFrame(step);
     };
     this._playRaf = requestAnimationFrame(step);
   }
   halt() {
     cancelAnimationFrame(this._playRaf);
-    if (this._playing === undefined || this._playing === null) return;
-    this._playing = null; this.setState({ playing: null });
+    const riding = this._ride; this._ride = null;
+    if (this._playing !== undefined && this._playing !== null) { this._playing = null; this.setState({ playing: null }); } else if (riding) this.apply();
   }
   render() {
     const st = this.state, sel = st.sel || 0, part = st.part || 0, item = this._items[sel], app = item.dataset.app;
@@ -362,6 +398,17 @@ class Story {
     this._cap.textContent = '';
     const text = document.createElement('span'); text.textContent = desc; this._cap.appendChild(text);
     if (link) { const a = document.createElement('a'); a.href = link.href; a.textContent = go.textContent; this._cap.appendChild(a); }
+    const say = this._says[sel];
+    if (say && story) {
+      // "3/7 · Key passages: …": the bars carry the number, the lead-in stands out
+      const plain = desc.replace(/^\d+\/\d+\s*·\s*/, ''), colon = plain.indexOf(': '), lead = colon > 0 && colon < 24 ? plain.slice(0, colon + 1) : '';
+      if (say.line.textContent !== plain) {
+        say.line.textContent = '';
+        if (lead) { const b = document.createElement('b'); b.textContent = lead; say.line.appendChild(b); }
+        say.line.appendChild(document.createTextNode(plain.slice(lead.length)));
+        if (st.live && say.line.animate) say.line.animate([{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { duration: 280, easing: 'ease-out' });
+      }
+    }
     Array.from(this._dots.children).forEach((d, i) => d.classList.toggle('on', i === sel));
     this._items.forEach((it, i) => {
       const chip = it.querySelector('.st-play');
@@ -381,6 +428,16 @@ class Story {
     this._items = Array.from(this.root.querySelectorAll('.cf-item'));
     GHOST[LANG].forEach(() => { const m = document.createElement('i'); m.className = 'kmark'; this._kWin.appendChild(m); });
     this._items.forEach(() => this._dots.appendChild(document.createElement('i')));
+    // the words inside the story cards: for the eyes only, screen readers get them from the row below
+    this._says = this._items.map((it, i) => {
+      const name = it.querySelector('.cf-name');
+      if (!STORY[i] || !name) return null;
+      const el = (tag, cls, parent) => { const n = document.createElement(tag); if (cls) n.className = cls; parent.appendChild(n); return n; };
+      const box = el('span', 'st-say', name.parentElement), steps = el('span', 'st-steps', box), line = el('span', 'st-line', box);
+      box.setAttribute('aria-hidden', 'true');
+      STEPS[i].forEach(() => el('i', '', el('span', '', steps)));
+      return { steps, line };
+    });
     this.root.classList.add('is-ready');
     this.pictures();
     new MutationObserver(() => this.pictures()).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });

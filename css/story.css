@@ -87,7 +87,30 @@ section.fold.screen{padding:0;overflow-x:hidden}
 /* Case: the reader clicks in */
 .st-box{position:absolute;left:50%;top:50%;width:min(112cqw,108cqh);height:min(112cqw,108cqh);transform:translate(-50%,-50%)}
 .st-box img{position:absolute;inset:0;width:100%;height:100%}
-.cf-cap{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:6px 24px;min-height:4.4em;margin:0;font-size:15px;line-height:1.45;color:var(--paper-dim)}
+.cf-cap{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:0 24px;min-height:calc(var(--cap,4.4em) - var(--tell,0) * (var(--cap,4.4em) - 1.5em));margin:0;font-size:15px;line-height:1.45;color:var(--paper-dim)}
+/* during a story the same text stands inside the card; here it stays for screen readers only */
+.cf-cap span{max-height:calc((1 - var(--tell,0)) * 6em);overflow:hidden;opacity:calc(1 - var(--tell,0) * 2)}
+.st-say,.cf-who{display:none}
+.cf-motto{display:block;margin-top:4px;font-size:14px;line-height:1.35;color:var(--paper-dim);text-wrap:balance}
+.cf-item.is-telling .cf-motto{display:none}
+/* the name is gone while the story runs, so the top line carries it */
+.cf-item.is-telling .cf-who{display:inline}
+.cf-who b{color:var(--paper)}
+@container (min-width:561px){.cf-item.is-telling .cf-kind{display:none}}
+@container (max-width:560px){.cf-who .cf-claim{display:none}}
+/* small cards: the picture comes first, and the top line stays clear of the play button */
+@container (max-width:200px){.cf-motto{display:none}}
+@container (max-width:430px){.fold.is-live .cf-item.is-sel .cf-tag{padding-right:36px}}
+.cf-item.is-telling .cf-name{display:none}
+.cf-item.is-telling .st-say{display:flex;flex-direction:column;gap:10px}
+.cf-item.is-telling .st-prog{display:none}
+.st-steps{display:flex;gap:4px}
+.st-steps span{flex:1;height:3px;overflow:hidden;border-radius:2px;background:var(--border-strong)}
+.st-steps i{display:block;width:0;height:100%;background:var(--c)}
+/* room for the longest step, so the picture above does not jump */
+.st-line{display:block;min-height:2.7em;font:500 clamp(16px,2.5cqw,21px)/1.35 Inter,sans-serif;color:var(--paper);text-wrap:balance}
+.st-line b{font-weight:700}
+@container (max-width:560px){.st-line{min-height:4.05em;font-size:16px}}
 .cf-cap a{margin-left:auto;color:var(--paper);font-weight:600;text-decoration:underline;text-underline-offset:4px;white-space:nowrap}
 .cf-dots{display:flex;justify-content:center;gap:6px}
 .cf-dots i{display:block;width:10px;height:4px;border-radius:2px;background:var(--border-strong);transition:width .3s,background-color .3s}
@@ -102,4 +125,4 @@ section.fold.screen{padding:0;overflow-x:hidden}
 @media (max-width:860px){.fold-head{grid-template-columns:1fr;gap:12px}.fold-side p{display:none}.fold-side{gap:10px}.fold-side p.passline{display:block;font-size:17px}
 /* narrow: the arrows move next to the dots so they cover no card */
 .cf{position:relative}.cf-stage{position:static}.cf-btn{top:auto;bottom:0;transform:none;width:44px;height:40px}.cf-dots{min-height:40px;align-items:center}}
-@media (max-height:620px){.fold-side{display:none}.fold-head{grid-template-columns:1fr}.fold-head h1{font-size:24px}.cf-cap{font-size:13.5px;min-height:3.8em}.cf{gap:6px}}
+@media (max-height:620px){.fold-side{display:none}.fold-head{grid-template-columns:1fr}.fold-head h1{font-size:24px}.cf-cap{--cap:3.8em;font-size:13.5px}.st-line{font-size:14px}.cf{gap:6px}}
