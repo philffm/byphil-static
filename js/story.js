@@ -30,7 +30,7 @@ const MARK = {
   en: { sum: [0.688, 0.88], chip: [0.623, 0.74], src: [0.195, 0.639], tab: [0.61, 0.964], graph: [0.804, 0.115], menu: [0.898, 0.261], kindle: [0.6, 0.523], passage: [0.662, 0.752] }
 };
 // key passages in the article: [passage, x, y, width, height] as shares of the browser window
-const GHOST = {"de": [[0, 0.3432, 0.4495, 0.5831, 0.035], [1, 0.524, 0.6622, 0.374, 0.035], [2, 0.622, 0.7546, 0.3202, 0.035], [2, 0.0478, 0.8008, 0.2987, 0.035], [3, 0.4055, 0.8748, 0.4737, 0.035]], "en": [[0, 0.361, 0.4033, 0.5561, 0.035], [1, 0.3871, 0.616, 0.3388, 0.035], [2, 0.8131, 0.6622, 0.1188, 0.035], [2, 0.0478, 0.7084, 0.423, 0.035], [3, 0.3855, 0.7826, 0.3656, 0.035]]};
+const GHOST = {"de": [[0, 0.3432, 0.4495, 0.5831, 0.035], [1, 0.524, 0.6622, 0.374, 0.035], [2, 0.622, 0.7546, 0.3202, 0.035], [2, 0.0478, 0.8008, 0.2987, 0.035], [3, 0.4055, 0.8748, 0.4737, 0.035]], "en": [[0, 0.3618, 0.4033, 0.5536, 0.035], [1, 0.3664, 0.6132, 0.3191, 0.035], [2, 0.6918, 0.6132, 0.2455, 0.035], [2, 0.0482, 0.6603, 0.3273, 0.035], [3, 0.3855, 0.7338, 0.3645, 0.035]]};
 // targets in the large graph window
 const GPOINT = { ki: [0.601, 0.567], brief: [0.5, 0.697] };
 // script of the Kaivo story, times as shares of its hold
@@ -287,7 +287,7 @@ class Story {
       el.style.transform = 'scaleX(' + g.toFixed(3) + ')';
     });
     // knowledge graph: grows from the extension, forms, topic tapped, briefing, closes
-    const open = story ? ease((t - 0.548) / 0.034) * (1 - ease((t - 0.8) / 0.03)) : 0;
+    const open = story ? ease((t - 0.548) / 0.034) * (1 - ease((t - 0.776) / 0.03)) : 0;
     box(this._kGraph, gx, gy, gw, gh);
     this._kGraph.style.opacity = clamp(open * 1.8).toFixed(3);
     this._kGraph.style.transform = 'translate(' + ((1 - open) * (px + pw / 2 - gx - gw / 2)).toFixed(1) + 'px,' + ((1 - open) * (py + ph * 0.45 - gy - gh / 2)).toFixed(1) + 'px) scale(' + mix(0.3, 1, open).toFixed(3) + ')';
@@ -335,7 +335,7 @@ class Story {
   }
   // load the case pictures; draw as soon as the right one is there
   frames() {
-    const load = (kind, n) => { const im = new Image(); im.onload = () => this.apply(); im.src = ASSETS + 'click/' + kind + '-' + String(n).padStart(2, '0') + '.webp'; return im; };
+    const load = (kind, n) => { const im = new Image(); im.onload = () => this.apply(); im.src = ASSETS + 'case43/' + kind + '-' + String(n).padStart(2, '0') + '.webp'; return im; };
     return this._film || (this._film = { click: CLICK_AT.map(n => load('i', n)), turn: CASE_AT.map(n => load('f', n)) });
   }
   film(tc) {
